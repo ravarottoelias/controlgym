@@ -40,14 +40,6 @@ jobs:
           cache: npm
 
       # ---------------------------------------------------------
-      # 4. Crear .env temporal para Laravel
-      # ---------------------------------------------------------
-      - name: Prepare Laravel environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-
-      # ---------------------------------------------------------
       # 5. Instalar dependencias PHP
       # ---------------------------------------------------------
       - name: Install Composer dependencies
@@ -56,6 +48,13 @@ jobs:
             --no-dev \
             --optimize-autoloader \
             --no-interaction
+      # ---------------------------------------------------------
+      # 4. Crear .env temporal para Laravel
+      # ---------------------------------------------------------
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
       # ---------------------------------------------------------
       # 6. Instalar dependencias JavaScript
