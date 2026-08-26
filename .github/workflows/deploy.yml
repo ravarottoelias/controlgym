@@ -6,42 +6,151 @@ on:
       - main
 
 jobs:
-  build:
+  build-and-deploy:
+    name: Build and Deploy
     runs-on: ubuntu-latest
 
     steps:
+      # ---------------------------------------------------------
+      # 1. Descargar el repositorio
+      # ---------------------------------------------------------
       - name: Checkout
         uses: actions/checkout@v4
 
-      # PHP 8.4
+      # ---------------------------------------------------------
+      # 2. Configurar PHP 8.4
+      # ---------------------------------------------------------
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          extensions: mbstring, bcmath, pdo_mysql, intl
+          extensions: mbstring, bcmath, pdo_mysql, intl, gd, zip
           tools: composer
+          coverage: none
 
-      # Node.js
+      # ---------------------------------------------------------
+      # 3. Configurar Node.js
+      # ---------------------------------------------------------
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
 
-      # Dependencias PHP
-      - name: Install Composer dependencies
-        run: composer install --no-dev --optimize-autoloader --no-interaction
+      # ---------------------------------------------------------
+      # 4. Crear .env temporal para Laravel
+      # ---------------------------------------------------------
+      - name: Prepare Laravel environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
 
-      # Dependencias JavaScript
+      # ---------------------------------------------------------
+      # 5. Instalar dependencias PHP
+      # ---------------------------------------------------------
+      - name: Install Composer dependencies
+        run: |
+          composer install \
+            --no-dev \
+            --optimize-autoloader \
+            --no-interaction
+
+      # ---------------------------------------------------------
+      # 6. Instalar dependencias JavaScript
+      # ---------------------------------------------------------
       - name: Install NPM dependencies
         run: npm ci
 
-      # Compilar Vite + Filament
+      # ---------------------------------------------------------
+      # 7. Compilar Vite + Filament
+      # ---------------------------------------------------------
       - name: Build frontend
         run: npm run build
 
-      # Verificar manifest
+      # ---------------------------------------------------------
+      # 8. Verificar que Vite generó el manifest
+      # ---------------------------------------------------------
       - name: Verify Vite build
         run: |
           test -f public/build/manifest.json
+          test -d public/build/assets
           echo "Vite build generado correctamente"
+          ls -lh public/build/manifest.json
+
+      # ---------------------------------------------------------
+      # 9. Preparar clave SSH
+      # ---------------------------------------------------------
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.HOSTINGER_SSH_KEY }}" > ~/.ssh/controlgym_key
+          chmod 600 ~/.ssh/controlgym_key
+
+          ssh-keyscan -p ${{ secrets.HOSTINGER_PORT }} \
+            ${{ secrets.HOSTINGER_HOST }} >> ~/.ssh/known_hosts
+
+      # ---------------------------------------------------------
+      # 10. Crear directorio temporal para el deploy
+      # ---------------------------------------------------------
+      - name: Prepare deployment
+        run: |
+          mkdir -p deploy
+
+      # ---------------------------------------------------------
+      # 11. Copiar proyecto al directorio temporal
+      # ---------------------------------------------------------
+      - name: Prepare files
+        run: |
+          rsync -av \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            --exclude='.env' \
+            --exclude='storage/' \
+            --exclude='deploy/' \
+            ./ deploy/
+
+      # ---------------------------------------------------------
+      # 12. Subir archivos a Hostinger
+      # ---------------------------------------------------------
+      - name: Upload files to Hostinger
+        run: |
+          rsync -avz \
+            --delete \
+            --exclude='.env' \
+            --exclude='storage/' \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='node_modules/' \
+            -e "ssh -i ~/.ssh/controlgym_key -p ${{ secrets.HOSTINGER_PORT }}" \
+            deploy/ \
+            ${{ secrets.HOSTINGER_USERNAME }}@${{ secrets.HOSTINGER_HOST }}:/home/u670823169/domains/controlgym.rvtech.cloud/public_html/controlgym-main/
+
+      # ---------------------------------------------------------
+      # 13. Ejecutar tareas Laravel en Hostinger
+      # ---------------------------------------------------------
+      - name: Run Laravel commands
+        run: |
+          ssh \
+            -i ~/.ssh/controlgym_key \
+            -p ${{ secrets.HOSTINGER_PORT }} \
+            ${{ secrets.HOSTINGER_USERNAME }}@${{ secrets.HOSTINGER_HOST }} << 'EOF'
+
+          cd /home/u670823169/domains/controlgym.rvtech.cloud/public_html/controlgym-main
+
+          echo "Limpiando cache de Laravel..."
+
+          /opt/alt/php84/usr/bin/php artisan optimize:clear
+
+          echo "Laravel deployment finalizado."
+
+          EOF
+
+      # ---------------------------------------------------------
+      # 14. Final
+      # ---------------------------------------------------------
+      - name: Deployment completed
+        run: |
+          echo "=========================================="
+          echo "   DEPLOYMENT COMPLETADO CORRECTAMENTE"
+          echo "=========================================="
