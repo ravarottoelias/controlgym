@@ -5,6 +5,8 @@ on:
     branches:
       - main
 
+  workflow_dispatch:
+
 jobs:
   build-and-deploy:
     name: Build and Deploy
@@ -116,7 +118,6 @@ jobs:
       - name: Upload files to Hostinger
         run: |
           rsync -avz \
-            --delete \
             --exclude='.env' \
             --exclude='storage/' \
             --exclude='.git/' \
