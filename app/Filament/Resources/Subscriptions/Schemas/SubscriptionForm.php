@@ -74,26 +74,28 @@ class SubscriptionForm
                                 $fee = (float) ($plan->amount ?? 0);
                                 $taxRate = Helpers::getTaxRate() ?: 0;
 
+                                // Only update invoice summary fields if invoices actually exist in the state
                                 $invoices = self::invoiceItems($get);
+                                if (! empty($invoices)) {
+                                    foreach ($invoices as $itemKey => $invoice) {
+                                        // Only access existing fields that were previously set
+                                        $discount = \App\Support\Data::float($invoice['discount_amount'] ?? 0);
+                                        $paid = \App\Support\Data::float($invoice['paid_amount'] ?? 0);
+                                        $itemKey = (string) $itemKey;
 
-                                foreach ($invoices as $index => $invoice) {
-                                    $discount = \App\Support\Data::float($invoice['discount_amount'] ?? 0);
-                                    $paid = \App\Support\Data::float($invoice['paid_amount'] ?? 0);
-                                    $itemKey = (string) $index;
+                                        $summary = InvoiceCalculator::summary(
+                                            $fee,
+                                            $taxRate,
+                                            $discount,
+                                            $paid,
+                                        );
 
-                                    $summary = InvoiceCalculator::summary(
-                                        $fee,
-                                        $taxRate,
-                                        $discount,
-                                        $paid,
-                                    );
-
-                                    // set each nested invoice field
-                                    $set("invoices.{$itemKey}.subscription_fee", $summary['fee']);
-                                    $set("invoices.{$itemKey}.tax", $summary['tax']);
-                                    $set("invoices.{$itemKey}.total_amount", $summary['total']);
-                                    $set("invoices.{$itemKey}.paid_amount", $summary['paid']);
-                                    $set("invoices.{$itemKey}.due_amount", $summary['due']);
+                                        // Only update calculated summary fields, never overwrite user-entered data
+                                        $set("invoices.{$itemKey}.subscription_fee", $summary['fee']);
+                                        $set("invoices.{$itemKey}.tax", $summary['tax']);
+                                        $set("invoices.{$itemKey}.total_amount", $summary['total']);
+                                        $set("invoices.{$itemKey}.due_amount", $summary['due']);
+                                    }
                                 }
 
                                 $set('end_date', Helpers::calculateSubscriptionEndDate(
@@ -632,7 +634,7 @@ class SubscriptionForm
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+    * @return array<int|string, array<string, mixed>>
      */
     private static function invoiceItems(Get $get): array
     {
@@ -644,12 +646,12 @@ class SubscriptionForm
 
         $normalized = [];
 
-        foreach ($items as $item) {
+        foreach ($items as $itemKey => $item) {
             if (! is_array($item)) {
                 continue;
             }
 
-            $normalized[] = \App\Support\Data::map($item);
+            $normalized[$itemKey] = \App\Support\Data::map($item);
         }
 
         return $normalized;
