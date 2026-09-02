@@ -19,7 +19,7 @@ use Nnjeim\World\WorldHelper;
 
 class Helpers
 {
-    private const DEFAULT_CURRENCY = 'INR';
+    private const DEFAULT_CURRENCY = 'ARS';
 
     private const DEFAULT_EXPENSE_CATEGORIES = [
         'Rent',
@@ -69,7 +69,7 @@ class Helpers
     {
         return collect(self::fallbackCountries())
             ->pluck('name', 'name')
-            ->mapWithKeys(fn (mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
+            ->mapWithKeys(fn(mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
             ->sortKeys()
             ->all();
     }
@@ -82,10 +82,10 @@ class Helpers
     public static function getCountriesWithCodes(): array
     {
         return collect(self::fallbackCountries())
-            ->mapWithKeys(fn (mixed $country): array => [
+            ->mapWithKeys(fn(mixed $country): array => [
                 Data::string(data_get($country, 'iso2')) => Data::string(data_get($country, 'name')),
             ])
-            ->filter(fn (mixed $name, mixed $code): bool => Data::string($code) !== '' && Data::string($name) !== '')
+            ->filter(fn(mixed $name, mixed $code): bool => Data::string($code) !== '' && Data::string($name) !== '')
             ->sort()
             ->all();
     }
@@ -142,10 +142,10 @@ class Helpers
             }
 
             if (preg_match('/^\+\d+/', $fallback)) {
-                return preg_replace('/^\+\d+/', '+'.$phoneCode, $fallback) ?? $fallback;
+                return preg_replace('/^\+\d+/', '+' . $phoneCode, $fallback) ?? $fallback;
             }
 
-            return '+'.$phoneCode.' '.$fallback;
+            return '+' . $phoneCode . ' ' . $fallback;
         } catch (\Throwable $e) {
             return $fallback;
         }
@@ -195,7 +195,7 @@ class Helpers
 
         return collect($stateResponse->data)
             ->pluck('name', 'name')
-            ->mapWithKeys(fn (mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
+            ->mapWithKeys(fn(mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
             ->all();
     }
 
@@ -243,7 +243,7 @@ class Helpers
 
         return collect($cityResponse->data)
             ->pluck('name', 'name')
-            ->mapWithKeys(fn (mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
+            ->mapWithKeys(fn(mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
             ->all();
     }
 
@@ -269,7 +269,7 @@ class Helpers
 
         return collect($currencyResponse->data)
             ->pluck('name', 'code')
-            ->mapWithKeys(fn (mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
+            ->mapWithKeys(fn(mixed $name, mixed $key): array => [Data::string($key) => Data::string($name)])
             ->all();
     }
 
